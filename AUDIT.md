@@ -1,4 +1,4 @@
-# audit — pure extract studio v1.0.0
+# audit — squeeze v1.0.0
 
 this document records every correctness bug, security issue, lifecycle leak, and ux gap identified before v1.0.0, what was changed, how it was verified, and what residual trade-offs remain.
 
@@ -10,7 +10,7 @@ no fluff. only things actually inspected and fixed.
 
 ### android (`app/`)
 - **network surface:** `AndroidManifest.xml` declares **zero `INTERNET` permission** and `allowBackup="false"`. verified post-edit. the only external navigation is an explicit `Intent.ACTION_VIEW` to the github repository when the user taps the footer link, wrapped in `try/catch (ActivityNotFoundException)`.
-- **legacy storage permission:** added `WRITE_EXTERNAL_STORAGE` with `android:maxSdkVersion="28"` solely so android 8–9 devices can export to `Downloads/PureExtractStudio`. android 10+ continues to request zero storage permissions via scoped `MediaStore`.
+- **legacy storage permission:** added `WRITE_EXTERNAL_STORAGE` with `android:maxSdkVersion="28"` solely so android 8–9 devices can export to `Downloads/Squeeze`. android 10+ continues to request zero storage permissions via scoped `MediaStore`.
 - **path traversal / unsafe filenames:** `PureExtractLogic.sanitizeBaseName` and `sanitizeFilename` strip directory separators (`/`, `\`), null bytes, `..` segments, and control/special characters, and cap length before writing to cache or `MediaStore`.
 - **fileprovider scope:** `res/xml/file_paths.xml` exposes only `studio_outputs/` subdirectories inside app-private storage, never root cache or files directories.
 - **share intents:** incoming `ACTION_VIEW`, `ACTION_SEND`, and `ACTION_SEND_MULTIPLE` read only the provided content uri through `ContentResolver` without assuming file paths.

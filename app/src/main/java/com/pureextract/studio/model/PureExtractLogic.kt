@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Pure, framework-free core logic for PureExtract Studio so all bitrate planning,
+ * Pure, framework-free core logic for Squeeze so all bitrate planning,
  * naming, sanitization, binary header builders, splitting ranges, and quality math
  * can be deterministically verified on the JVM via unit tests.
  */

@@ -2,7 +2,7 @@
 
 ## v1.0.0 — 2026-12-31
 
-first complete release of pure extract studio (android app + zero-server web studio).
+first complete release of squeeze (android app + zero-server web studio).
 
 ### added
 - **android batch queue:** multi-select picker (`OpenMultipleDocuments`) and `ACTION_SEND_MULTIPLE` share-sheet support for sequential shrink or audio extraction with per-item status and batch summary.

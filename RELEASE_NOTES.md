@@ -1,4 +1,4 @@
-# pure extract studio v1.0.0
+# squeeze v1.0.0
 
 v1 is out.
 
@@ -13,7 +13,7 @@ this release takes the initial android prototype and the single-file browser stu
 - **actually tested.** core math and binary header builders moved into pure jvm-testable kotlin (`PureExtractLogic.kt`) with junit 4 tests, strict lint, and automated ci builds.
 
 ### downloads & verification
-- android debug apk (`PureExtractStudio-debug-apk`) and unsigned release apk (`PureExtractStudio-release-unsigned-apk`) are built directly by github actions from source.
+- android debug apk (`Squeeze-debug-apk`) and unsigned release apk (`Squeeze-release-unsigned-apk`) are built directly by github actions from source.
 - web studio lives at `web/index.html` — open locally in any modern chromium browser.
 - full audit notes: see `AUDIT.md`.
 

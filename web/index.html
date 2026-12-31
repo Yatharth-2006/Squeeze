@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#FAF9F6" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; connect-src blob: data:; font-src data:;" />
-  <title>PureExtract Studio — Lossless Audio Extractor &amp; Smart Video Compressor</title>
+  <title>Squeeze — Lossless Audio Extractor &amp; Smart Video Compressor</title>
   <style>
     :root {
       /* Modern Scandinavian Minimal Palette — Crisp White, Deep Ink, 10% Warm Shades */
@@ -1461,7 +1461,7 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1>PureExtract Studio</h1>
+          <h1>Squeeze</h1>
           <p id="brandSubtitle">Bit-Exact Audio Extractor &amp; Smart Video Compressor</p>
         </div>
       </div>
@@ -2021,7 +2021,7 @@
     </section>
 
     <!-- Technical Guarantees -->
-    <section class="tech-note" aria-label="How PureExtract Studio works">
+    <section class="tech-note" aria-label="How Squeeze works">
       <div class="mini-card">
         <strong>Bit-Exact Audio Copy</strong>
         <span>Both tools remux raw audio packets without re-encoding — zero audio quality loss, ever.</span>
@@ -2089,11 +2089,11 @@
     }
 
     function stripExtension(name) {
-      return name.replace(/\.[^/.]+$/, "") || "pureextract_output";
+      return name.replace(/\.[^/.]+$/, "") || "squeeze_output";
     }
 
     function sanitizeFilename(name) {
-      return (name || "pureextract_output").replace(/[<>:"/\\|?*\x00-\x1F]/g, "_").trim() || "pureextract_output";
+      return (name || "squeeze_output").replace(/[<>:"/\\|?*\x00-\x1F]/g, "_").trim() || "squeeze_output";
     }
 
     function readAscii(bytes, offset, length) {
@@ -3418,7 +3418,7 @@
           for (let i = 0; i < 8; i++) opusHead[i] = "OpusHead".charCodeAt(i);
           opusHead[8] = 1; opusHead[9] = e.channels || 2; dv.setUint16(10, 312, true); dv.setUint32(12, e.sampleRate || 48000, true);
         }
-        const vendor = "PureExtract Studio";
+        const vendor = "Squeeze";
         const opusTags = new Uint8Array(16 + vendor.length);
         const tdv = new DataView(opusTags.buffer);
         for (let i = 0; i < 8; i++) opusTags[i] = "OpusTags".charCodeAt(i);
@@ -4484,7 +4484,7 @@
 
         ctx.fillStyle = "#F8FAFC";
         ctx.font = "700 46px Inter, system-ui, sans-serif";
-        ctx.fillText("PureExtract Studio · 720p Test Clip", 84, 150);
+        ctx.fillText("Squeeze · 720p Test Clip", 84, 150);
         ctx.fillStyle = "#94A3B8";
         ctx.font = "500 24px ui-monospace, monospace";
         ctx.fillText(`FRAME ${String(i + 1).padStart(2, "0")}/${totalFrames}   ·   TIME ${t.toFixed(2)}s   ·   HIGH BITRATE SOURCE`, 84, 200);
@@ -4692,7 +4692,7 @@
               videoTracks: [{ container: "generic", codecLabel: "Video", width: probe.width, height: probe.height, rotation: 0, fps: 30, durationSec: probe.durationSec, bitrateBps: Math.round((file.size * 8) / probe.durationSec) }]
             };
           } else {
-            throw new Error("Unsupported video container. PureExtract Studio supports MP4, MOV, M4V, 3GP, WebM, and MKV.");
+            throw new Error("Unsupported video container. Squeeze supports MP4, MOV, M4V, 3GP, WebM, and MKV.");
           }
         }
 
@@ -5488,7 +5488,7 @@
     // Save & Restore User Preferences safely
     function savePrefs() {
       try {
-        localStorage.setItem("pureextract_studio_prefs", JSON.stringify({
+        localStorage.setItem("squeeze_prefs", JSON.stringify({
           mode: state.mode,
           codec: $("vcCodecSelect").value,
           adaptive: $("vcAdaptiveCheck").checked
@@ -5500,7 +5500,7 @@
     ["vcCodecSelect", "vcAdaptiveCheck"].forEach((id) => $(id).addEventListener("change", savePrefs));
 
     try {
-      const raw = localStorage.getItem("pureextract_studio_prefs");
+      const raw = localStorage.getItem("squeeze_prefs");
       if (raw) {
         const p = JSON.parse(raw);
         if (p.mode === "video" || p.mode === "audio") setMode(p.mode);
@@ -5522,7 +5522,7 @@
         codecSel.appendChild(av1Opt);
       }
       try {
-        const p = JSON.parse(localStorage.getItem("pureextract_studio_prefs") || "{}");
+        const p = JSON.parse(localStorage.getItem("squeeze_prefs") || "{}");
         if (p.codec && Array.from(codecSel.options).some((o) => o.value === p.codec)) {
           codecSel.value = p.codec;
         }

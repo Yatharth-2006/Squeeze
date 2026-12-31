@@ -542,7 +542,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     is ExportResult.Failed -> {}
                 }
             }
-            _ui.update { it.copy(statusToast = "Saved $saved/${parts.size} parts to Downloads/PureExtractStudio") }
+            _ui.update { it.copy(statusToast = "Saved $saved/${parts.size} parts to Downloads/Squeeze") }
         }
     }
 

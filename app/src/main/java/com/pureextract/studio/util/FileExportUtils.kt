@@ -56,7 +56,7 @@ object FileExportUtils {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, safeName)
                 put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/PureExtractStudio")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Squeeze")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -71,7 +71,7 @@ object FileExportUtils {
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
-                ExportResult.Saved(safeName, "Downloads/PureExtractStudio/$safeName")
+                ExportResult.Saved(safeName, "Downloads/Squeeze/$safeName")
             } catch (e: Exception) {
                 // Always clean up orphaned IS_PENDING entry on write failure
                 try { resolver.delete(uri, null, null) } catch (_: Exception) {}
@@ -87,13 +87,13 @@ object FileExportUtils {
                 @Suppress("DEPRECATION")
                 val dir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                    "PureExtractStudio"
+                    "Squeeze"
                 )
                 if (!dir.exists() && !dir.mkdirs()) {
-                    return@withContext ExportResult.Failed("Could not create Downloads/PureExtractStudio folder.")
+                    return@withContext ExportResult.Failed("Could not create Downloads/Squeeze folder.")
                 }
                 file.copyTo(File(dir, safeName), overwrite = true)
-                ExportResult.Saved(safeName, "Downloads/PureExtractStudio/$safeName")
+                ExportResult.Saved(safeName, "Downloads/Squeeze/$safeName")
             } catch (e: Exception) {
                 ExportResult.Failed(e.message ?: "Could not save file.")
             }

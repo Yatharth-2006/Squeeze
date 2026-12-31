@@ -68,7 +68,7 @@ fun StudioScreen(state: StudioUiState, vm: StudioViewModel) {
                 ),
                 title = {
                     Column {
-                        Text("PureExtract Studio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Squeeze", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -223,18 +223,18 @@ fun StudioScreen(state: StudioUiState, vm: StudioViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "PureExtract Studio v1.0.0 · Offline",
+                        "Squeeze v1.0.0 · Offline",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TextButton(
                         onClick = {
                             try {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Yatharth-2006/PureExtractStudio"))
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Yatharth-2006/Squeeze"))
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 context.startActivity(intent)
                             } catch (_: ActivityNotFoundException) {
-                                FileExportUtils.copyToClipboard(context, "Repo URL", "https://github.com/Yatharth-2006/PureExtractStudio")
+                                FileExportUtils.copyToClipboard(context, "Repo URL", "https://github.com/Yatharth-2006/Squeeze")
                             }
                         }
                     ) {

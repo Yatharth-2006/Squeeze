@@ -1,4 +1,4 @@
-name: Build PureExtract Studio APK
+name: Build Squeeze APK
 
 on:
   push:
@@ -62,20 +62,20 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: PureExtractStudio-debug-apk
+          name: Squeeze-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload Unsigned Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: PureExtractStudio-release-unsigned-apk
+          name: Squeeze-release-unsigned-apk
           path: app/build/outputs/apk/release/app-release-unsigned.apk
 
       - name: Upload Unit Test & Lint Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PureExtractStudio-reports
+          name: Squeeze-reports
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.html
@@ -101,13 +101,13 @@ jobs:
           TAG="${GITHUB_REF#refs/tags/}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
-              artifacts/PureExtractStudio-debug-apk/app-debug.apk \
-              artifacts/PureExtractStudio-release-unsigned-apk/app-release-unsigned.apk \
+              artifacts/Squeeze-debug-apk/app-debug.apk \
+              artifacts/Squeeze-release-unsigned-apk/app-release-unsigned.apk \
               --clobber
           else
             gh release create "$TAG" \
-              artifacts/PureExtractStudio-debug-apk/app-debug.apk \
-              artifacts/PureExtractStudio-release-unsigned-apk/app-release-unsigned.apk \
-              --title "PureExtract Studio $TAG" \
+              artifacts/Squeeze-debug-apk/app-debug.apk \
+              artifacts/Squeeze-release-unsigned-apk/app-release-unsigned.apk \
+              --title "Squeeze $TAG" \
               --notes-file RELEASE_NOTES.md
           fi

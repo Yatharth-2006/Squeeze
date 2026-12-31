@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PureExtractStudio"
+rootProject.name = "Squeeze"
 include(":app")

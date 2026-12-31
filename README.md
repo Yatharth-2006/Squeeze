@@ -1,10 +1,10 @@
-# pure extract studio
+# squeeze
 
 media tools should not need a server.
 
 every time you want to send a 120 mb phone video over chat, or strip the original audio out of a clip without destroying it, most tools ask you to upload your private footage to somebody else's computer, wait in a queue, pay a subscription, or install ffmpeg wrapped in ads.
 
-that is absurd. modern phones already have hardware video encoders and fast flash storage. pure extract studio runs 100% on-device.
+that is absurd. modern phones already have hardware video encoders and fast flash storage. squeeze runs 100% on-device.
 
 built by [Yatharth](https://github.com/Yatharth-2006).
 
@@ -85,7 +85,7 @@ the android app declares **zero `INTERNET` permission** in `AndroidManifest.xml`
 ## project layout
 
 ```text
-PureExtractStudio/
+Squeeze/
 ├── app/
 │   ├── src/main/
 │   │   ├── AndroidManifest.xml                  # zero INTERNET permission
@@ -126,8 +126,8 @@ PureExtractStudio/
 requirements: jdk 17+, android sdk 35 (comes pre-configured in android studio ladybug / 2024.2+ or ci).
 
 ```bash
-git clone https://github.com/Yatharth-2006/PureExtractStudio.git
-cd PureExtractStudio
+git clone https://github.com/Yatharth-2006/Squeeze.git
+cd Squeeze
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 

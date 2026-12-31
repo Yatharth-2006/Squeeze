@@ -41,14 +41,18 @@ no fluff. only things actually inspected and fixed.
 | `web/index.html` trim savings | compared trimmed output bytes against full untrimmed source size | compares against proportional trimmed source reference bytes |
 | `web/index.html` batch/error state | single-mode compression failure did not flag queue chip as error; audio batch toast reported "saved %" | flags queue errors cleanly and reports total extracted audio size for audio batches |
 | `web/index.html` player hygiene | split `<video>` players did not pause before reloading new sources | calls `pause()` cleanly before swapping sources |
+| `PureExtractLogic.sanitizeBaseName` (caught by unit test) | did not strip directory prefixes before removing extensions | takes leaf filename via `replace('\\', '/').substringAfterLast('/')` first |
+| `LosslessSplitterEngine` (caught by `lintDebug`) | called `MediaExtractor.getSampleSize()` (API 28+) with `minSdk = 26` | guards on `Build.VERSION_CODES.P`, falls back to reusable `readSampleData` buffer on API 26–27 |
+| `AudioExtractorEngine` & `LosslessSplitterEngine` (caught by `lintDebug`) | passed `MediaExtractor.SAMPLE_FLAG_*` directly into `MediaCodec.BufferInfo.flags` (collision: `SAMPLE_FLAG_PARTIAL_FRAME == BUFFER_FLAG_END_OF_STREAM == 4`) | added `mapSampleFlagsToBufferFlags()` in `MediaFlags.kt` |
+| `AndroidManifest.xml` (caught by `lintDebug`) | `ACTION_VIEW` filter lacked explicit URI schemes and Android 12+ `dataExtractionRules` | added `content`/`file` schemes and `res/xml/data_extraction_rules.xml` excluding all cloud/device transfer |
 
 ---
 
 ## 3. verification performed
 
-- **jvm unit tests (`PureExtractLogicTest.kt`):** covers traversal/filename sanitization, serial naming padding, decimal formatting, time formatting, rotation dimension swaps, trim-aware retry bitrate, auto-optimize + explicit resolution cap, split recommendation advisor, greedy & balanced keyframe split ranges, adts `csd-0` parsing & 7-byte header encoding, 44-byte riff wav header construction, and windowed ssim/psnr metrics.
-- **android lint & build:** run via `./gradlew testDebugUnitTest lintDebug assembleDebug` locally and on github actions.
-- **web studio syntax check:** verified extracted `<script>` with `node --check`.
+- **jvm unit tests (`PureExtractLogicTest.kt`):** 14/14 passing on github actions — covers traversal/filename sanitization, serial naming padding, decimal formatting, time formatting, rotation dimension swaps, trim-aware retry bitrate, auto-optimize + explicit resolution cap, split recommendation advisor, greedy & balanced keyframe split ranges, adts `csd-0` parsing & 7-byte header encoding, 44-byte riff wav header construction, and windowed ssim/psnr metrics.
+- **android lint & build:** enforced on github actions via `gradle testDebugUnitTest lintDebug assembleDebug assembleRelease --no-daemon` (`abortOnError = true`).
+- **web studio syntax check:** verified extracted `<script>` with `node --check` and `new Function`.
 
 ---
 

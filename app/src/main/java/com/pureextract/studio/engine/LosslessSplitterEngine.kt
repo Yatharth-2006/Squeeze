@@ -95,10 +95,19 @@ object LosslessSplitterEngine {
                     dropAudioForMp4 = true
                 }
 
+                val api26FallbackBuf = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) {
+                    ByteBuffer.allocateDirect(4 * 1024 * 1024)
+                } else null
+
                 scanExtractor.selectTrack(videoTrackIdx)
                 while (true) {
                     ensureActive()
-                    val size = scanExtractor.sampleSize
+                    val size = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                        scanExtractor.sampleSize
+                    } else {
+                        api26FallbackBuf!!.clear()
+                        scanExtractor.readSampleData(api26FallbackBuf, 0).toLong()
+                    }
                     if (size < 0) break
                     val flags = scanExtractor.sampleFlags
                     val ts = scanExtractor.sampleTime
@@ -115,7 +124,12 @@ object LosslessSplitterEngine {
                     scanExtractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                     while (true) {
                         ensureActive()
-                        val size = scanExtractor.sampleSize
+                        val size = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                            scanExtractor.sampleSize
+                        } else {
+                            api26FallbackBuf!!.clear()
+                            scanExtractor.readSampleData(api26FallbackBuf, 0).toLong()
+                        }
                         if (size < 0) break
                         totalAudioBytes += size + PACKET_OVERHEAD
                         if (!scanExtractor.advance()) break
@@ -310,7 +324,7 @@ object LosslessSplitterEngine {
                 info.offset = 0
                 info.size = sampleSize
                 info.presentationTimeUs = (ts - baseVideoUs).coerceAtLeast(0L)
-                info.flags = flags
+                info.flags = mapSampleFlagsToBufferFlags(flags)
                 muxer.writeSampleData(muxVideoTrack, buffer, info)
                 wroteFirstVideo = true
                 if (!extractor.advance()) break
@@ -334,7 +348,7 @@ object LosslessSplitterEngine {
                     info.offset = 0
                     info.size = sampleSize
                     info.presentationTimeUs = (ts - aStartUs).coerceAtLeast(0L)
-                    info.flags = extractor.sampleFlags
+                    info.flags = mapSampleFlagsToBufferFlags(extractor.sampleFlags)
                     muxer.writeSampleData(muxAudioTrack, buffer, info)
                     if (!extractor.advance()) break
                 }

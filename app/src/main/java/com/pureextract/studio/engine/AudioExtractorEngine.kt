@@ -151,7 +151,7 @@ object AudioExtractorEngine {
                 info.offset = 0
                 info.size = size
                 info.presentationTimeUs = (ts - baseUs).coerceAtLeast(0L)
-                info.flags = extractor.sampleFlags
+                info.flags = mapSampleFlagsToBufferFlags(extractor.sampleFlags)
                 muxer.writeSampleData(muxTrack, buffer, info)
 
                 val pct = ((ts.toDouble() / totalUs) * 90.0 + 8.0).toInt().coerceIn(8, 98)
@@ -311,7 +311,7 @@ object AudioExtractorEngine {
         val channels = if (audioFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
             audioFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         } else track.channels
-        val bitsPerSample = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && audioFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+        val bitsPerSample = if (audioFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
             when (audioFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)) {
                 android.media.AudioFormat.ENCODING_PCM_8BIT -> 8
                 android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24

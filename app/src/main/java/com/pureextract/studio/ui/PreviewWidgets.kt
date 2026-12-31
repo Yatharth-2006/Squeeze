@@ -120,10 +120,17 @@ fun SplitComparePreview(
                 }
 
                 // Divider handle
+                val boxWidthPx = constraints.maxWidth.toFloat()
+                val handleHalfPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .offset(x = (maxWidth * splitPos) - 16.dp)
+                        .offset {
+                            androidx.compose.ui.unit.IntOffset(
+                                x = (boxWidthPx * splitPos - handleHalfPx).roundToInt(),
+                                y = 0
+                            )
+                        }
                         .size(32.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.92f)),

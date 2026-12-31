@@ -44,6 +44,11 @@ android {
         compose = true
     }
 
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = false
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -72,4 +77,6 @@ dependencies {
     implementation("androidx.media3:media3-effect:1.5.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

@@ -1,6 +1,7 @@
 package com.pureextract.studio.engine
 
 import android.content.Context
+import android.media.MediaCodecList
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -19,23 +20,35 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.pureextract.studio.model.CompressionOptions
 import com.pureextract.studio.model.CompressionResult
-import com.pureextract.studio.model.DECIMAL_MB
+import com.pureextract.studio.model.PureExtractLogic
+import com.pureextract.studio.model.VideoCodecOption
 import com.pureextract.studio.model.VideoMetadata
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * Hardware-accelerated on-device video compression powered by AndroidX Media3 Transformer.
- * Supports target decimal-MB budgets, smart resolution capping, trim, audio mute,
- * and automatic 1-pass overhead-aware tighter retry when output overshoots the MB cap.
+ * Supports decimal-MB targets, trim clipping, rotation-safe smart downscaling,
+ * HEVC capability probing with H.264 fallback, and overhead-aware 1-pass retry tighter.
  */
 object VideoCompressorEngine {
+
+    fun isHevcEncodeSupported(): Boolean {
+        return try {
+            val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+            list.codecInfos.any { info ->
+                info.isEncoder && info.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) }
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     @OptIn(UnstableApi::class)
     suspend fun compress(
@@ -43,45 +56,76 @@ object VideoCompressorEngine {
         meta: VideoMetadata,
         options: CompressionOptions,
         overrideVideoBps: Int? = null,
+        retriedTighter: Boolean = false,
         onProgress: (Int, String) -> Unit
     ): CompressionResult {
         val outDir = File(context.cacheDir, "studio_outputs").apply { mkdirs() }
-        val targetMb = options.effectiveTargetMb
-        val targetCapBytes = if (targetMb != null) (targetMb * DECIMAL_MB).toLong() else 0L
+        val requestedHevc = options.codec == VideoCodecOption.HEVC
+        val hevcFallback = requestedHevc && !isHevcEncodeSupported()
+        val effectiveCodec = if (hevcFallback) VideoCodecOption.H264 else options.codec
+        val effectiveOptions = options.copy(codec = effectiveCodec)
 
-        val trimStartMs = (options.trimStartSec.coerceAtLeast(0.0) * 1000.0).toLong()
-        val rawTrimEndMs = if (options.trimEndSec > 0.3) (options.trimEndSec * 1000.0).toLong() else meta.durationMs
-        val trimEndMs = rawTrimEndMs.coerceIn((trimStartMs + 300L).coerceAtMost(meta.durationMs), meta.durationMs)
-        val clipDurSec = ((trimEndMs - trimStartMs) / 1000.0).coerceAtLeast(0.3)
-
-        val audioBps = if (options.muteAudio || meta.audioMime == null) 0 else meta.audioBitrateBps
-        val computedVideoBps = overrideVideoBps ?: computeTargetVideoBps(meta, options, clipDurSec, targetCapBytes, audioBps)
-
-        val outFile = File(outDir, "${meta.baseName}_compressed_${System.currentTimeMillis()}.mp4")
-        val t0 = System.currentTimeMillis()
-
-        runSinglePass(
-            context = context,
-            meta = meta,
-            options = options,
-            trimStartMs = trimStartMs,
-            trimEndMs = trimEndMs,
-            videoBps = computedVideoBps,
-            outFile = outFile,
-            onProgress = onProgress
+        val plan = PureExtractLogic.computeCompressionPlan(
+            srcSizeBytes = meta.sizeBytes,
+            durationMs = meta.durationMs,
+            width = meta.width,
+            height = meta.height,
+            rotationDegrees = meta.rotationDegrees,
+            fps = meta.fps,
+            audioBitrateBps = meta.audioBitrateBps,
+            hasAudio = meta.audioMime != null,
+            options = effectiveOptions,
+            overrideVideoBps = overrideVideoBps
         )
 
-        // Overhead-aware 1-pass tighter retry if output overshoots target MB cap
-        if (targetCapBytes > 0L && outFile.length() > targetCapBytes && options.autoRetryTighter && overrideVideoBps == null) {
-            val estVideoBytes = ((computedVideoBps / 8.0) * clipDurSec).toLong()
-            val fixedOverhead = max(0L, outFile.length() - estVideoBytes)
-            val availVideoBytes = max(80_000L, (targetCapBytes * 0.90).toLong() - fixedOverhead)
-            val retryBps = ((availVideoBytes * 8.0) / clipDurSec).roundToInt().coerceAtLeast(150_000)
+        val isTrimmed = plan.trimStartMs > 50L || plan.trimEndMs < meta.durationMs - 50L
+        val outFile = File(outDir, PureExtractLogic.sanitizeFilename("${meta.baseName}_compressed_${System.currentTimeMillis()}.mp4"))
+        val t0 = System.currentTimeMillis()
 
-            if (retryBps < (computedVideoBps * 0.95).roundToInt()) {
+        try {
+            runSinglePass(
+                context = context,
+                meta = meta,
+                options = effectiveOptions,
+                effectiveCodec = effectiveCodec,
+                trimStartMs = plan.trimStartMs,
+                trimEndMs = plan.trimEndMs,
+                targetW = plan.targetWidth,
+                targetH = plan.targetHeight,
+                downscaled = plan.downscaled,
+                videoBps = plan.targetVideoBps,
+                outFile = outFile,
+                onProgress = onProgress
+            )
+        } catch (ce: CancellationException) {
+            outFile.delete()
+            throw ce
+        } catch (e: Exception) {
+            outFile.delete()
+            throw e
+        }
+
+        // Overhead-aware 1-pass tighter retry when output overshoots target cap
+        if (plan.targetCapBytes > 0L && outFile.length() > plan.targetCapBytes && effectiveOptions.autoRetryTighter && overrideVideoBps == null) {
+            val retryBps = PureExtractLogic.computeTighterRetryBitrate(
+                actualBytes = outFile.length(),
+                targetCapBytes = plan.targetCapBytes,
+                usedVideoBps = plan.targetVideoBps,
+                clipDurationSec = plan.clipDurationSec,
+                headroomRatio = 0.90,
+                minBps = 140_000
+            )
+            if (retryBps < (plan.targetVideoBps * 0.95).roundToInt()) {
                 outFile.delete()
                 onProgress(5, "Overshot cap — auto-retrying tighter (${retryBps / 1000} kbps)…")
-                return compress(context, meta, options, overrideVideoBps = retryBps, onProgress = onProgress)
+                return compress(
+                    context = context,
+                    meta = meta,
+                    options = effectiveOptions,
+                    overrideVideoBps = retryBps,
+                    retriedTighter = true,
+                    onProgress = onProgress
+                )
             }
         }
 
@@ -91,30 +135,18 @@ object VideoCompressorEngine {
             sizeBytes = outFile.length(),
             srcSizeBytes = meta.sizeBytes,
             elapsedMs = elapsedMs,
-            codecLabel = options.codec.label,
-            targetCapBytes = targetCapBytes,
-            usedVideoBps = computedVideoBps
+            codecLabel = effectiveCodec.shortLabel,
+            targetCapBytes = plan.targetCapBytes,
+            usedVideoBps = plan.targetVideoBps,
+            usedAudioBps = plan.audioBps,
+            trimStartMs = plan.trimStartMs,
+            trimEndMs = plan.trimEndMs,
+            outWidth = plan.targetWidth,
+            outHeight = plan.targetHeight,
+            isTrimmed = isTrimmed,
+            retriedTighter = retriedTighter,
+            hevcFallbackToH264 = hevcFallback
         )
-    }
-
-    private fun computeTargetVideoBps(
-        meta: VideoMetadata,
-        options: CompressionOptions,
-        clipDurSec: Double,
-        targetCapBytes: Long,
-        audioBps: Int
-    ): Int {
-        if (targetCapBytes > 0L) {
-            val audioBytes = ((audioBps / 8.0) * clipDurSec).toLong()
-            val headroom = max(48_000L, (targetCapBytes * 0.09).toLong())
-            val availVideoBytes = max((targetCapBytes * 0.18).toLong(), targetCapBytes - audioBytes - headroom)
-            return ((availVideoBytes * 8.0) / clipDurSec).roundToInt().coerceIn(150_000, 28_000_000)
-        }
-        // Quality-based VBR heuristic
-        val pixels = (meta.width.coerceAtLeast(640) * meta.height.coerceAtLeast(360)).toDouble()
-        val bpp = 0.045 + (options.qualityPct.coerceIn(40, 96) - 40) / 56.0 * 0.12
-        val codecFactor = if (options.codec.mimeType == "video/hevc") 0.72 else 1.0
-        return (pixels * 30.0 * bpp * codecFactor).roundToInt().coerceIn(300_000, 32_000_000)
     }
 
     @OptIn(UnstableApi::class)
@@ -122,8 +154,12 @@ object VideoCompressorEngine {
         context: Context,
         meta: VideoMetadata,
         options: CompressionOptions,
+        effectiveCodec: VideoCodecOption,
         trimStartMs: Long,
         trimEndMs: Long,
+        targetW: Int,
+        targetH: Int,
+        downscaled: Boolean,
         videoBps: Int,
         outFile: File,
         onProgress: (Int, String) -> Unit
@@ -140,24 +176,7 @@ object VideoCompressorEngine {
             }
 
             val videoEffects = mutableListOf<Effect>()
-            val srcW = meta.width.coerceAtLeast(640)
-            val srcH = meta.height.coerceAtLeast(360)
-            val srcShort = minOf(srcW, srcH)
-            val resolvedShortSide = if (options.autoOptimize && options.effectiveTargetMb != null) {
-                val estBppOrig = videoBps.toDouble() / (srcW.toDouble() * srcH.toDouble() * 30.0)
-                when {
-                    estBppOrig >= 0.042 -> null
-                    srcShort > 1080 -> 1080
-                    srcShort > 720 -> 720
-                    else -> 480
-                }
-            } else {
-                options.resolutionCap.maxShortSide
-            }
-            if (resolvedShortSide != null && srcShort > resolvedShortSide) {
-                val scale = resolvedShortSide.toDouble() / srcShort.toDouble()
-                val targetW = ((srcW * scale).roundToInt() / 2) * 2
-                val targetH = ((srcH * scale).roundToInt() / 2) * 2
+            if (downscaled) {
                 videoEffects.add(
                     Presentation.createForWidthAndHeight(
                         targetW.coerceAtLeast(160),
@@ -185,11 +204,12 @@ object VideoCompressorEngine {
             var polling = true
 
             val transformer = Transformer.Builder(context)
-                .setVideoMimeType(options.codec.mimeType)
+                .setVideoMimeType(effectiveCodec.mimeType)
                 .setEncoderFactory(encoderFactory)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         polling = false
+                        handler.removeCallbacksAndMessages(null)
                         onProgress(100, "Done")
                         if (cont.isActive) cont.resume(Unit)
                     }
@@ -200,6 +220,7 @@ object VideoCompressorEngine {
                         exportException: ExportException
                     ) {
                         polling = false
+                        handler.removeCallbacksAndMessages(null)
                         if (cont.isActive) cont.resumeWithException(exportException)
                     }
                 })
@@ -212,7 +233,7 @@ object VideoCompressorEngine {
                     if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
                         onProgress(
                             progressHolder.progress.coerceIn(1, 99),
-                            "Hardware encoding (${videoBps / 1000} kbps)…"
+                            "Hardware encoding (${effectiveCodec.shortLabel} · ${videoBps / 1000} kbps)…"
                         )
                     }
                     handler.postDelayed(this, 200L)

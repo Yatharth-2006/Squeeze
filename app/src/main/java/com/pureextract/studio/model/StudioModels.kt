@@ -2,14 +2,13 @@ package com.pureextract.studio.model
 
 import android.net.Uri
 import java.io.File
-import java.util.Locale
 
 const val DECIMAL_MB: Long = 1_000_000L
 
 enum class StudioTab(val label: String, val badge: String) {
     COMPRESS("Shrink", "Fit MB"),
     SPLIT("Split", "0% Loss"),
-    AUDIO("Get Audio", "Original")
+    AUDIO("Audio", "Original")
 }
 
 enum class TargetPreset(val title: String, val subtitle: String, val targetMb: Double?) {
@@ -21,46 +20,86 @@ enum class TargetPreset(val title: String, val subtitle: String, val targetMb: D
     CUSTOM("Custom MB", "Exact cap", 8.4)
 }
 
-enum class VideoCodecOption(val label: String, val mimeType: String) {
-    H264("H.264 (Universal · Fastest)", "video/avc"),
-    HEVC("H.265 / HEVC (Smaller)", "video/hevc")
+enum class VideoCodecOption(val label: String, val shortLabel: String, val mimeType: String) {
+    H264("H.264 (Universal · Fastest)", "H.264", "video/avc"),
+    HEVC("H.265 / HEVC (Smaller)", "H.265", "video/hevc")
 }
 
 enum class ResolutionCap(val label: String, val maxShortSide: Int?) {
     ORIGINAL("Original", null),
-    P1080("1080p Max", 1080),
-    P720("720p Max", 720),
-    P480("480p Max", 480)
+    P1080("1080p", 1080),
+    P720("720p", 720),
+    P480("480p", 480)
 }
 
 enum class SplitMode { MAX_SIZE_MB, FIXED_PARTS }
 
-enum class NamingStyle(val label: String) {
-    PREFIX("01_name.mp4"),
-    SUFFIX("name_01.mp4"),
-    PART_OF("name_part01_of_N.mp4")
+enum class NamingStyle(val label: String, val shortLabel: String) {
+    PREFIX("01_name.mp4", "01_name"),
+    SUFFIX("name_01.mp4", "name_01"),
+    PART_OF("name_part01_of_N.mp4", "part01_of_N")
 }
+
+enum class AudioOutputFormat(val id: String, val ext: String, val mimeType: String, val label: String) {
+    M4A("m4a", "m4a", "audio/mp4", ".M4A (Container · Recommended)"),
+    AAC("aac", "aac", "audio/aac", ".AAC (Raw ADTS Stream)"),
+    MP3("mp3", "mp3", "audio/mpeg", ".MP3 (Raw Stream)"),
+    OGG_OPUS("opus", "ogg", "audio/ogg", ".OGG (Opus Stream)"),
+    FLAC("flac", "flac", "audio/flac", ".FLAC (Raw Lossless)"),
+    WAV("wav", "wav", "audio/wav", ".WAV (Uncompressed PCM)")
+}
+
+enum class QueueItemStatus { PENDING, RUNNING, DONE, ERROR }
+
+data class QueueItem(
+    val id: String,
+    val uri: Uri,
+    val displayName: String,
+    val status: QueueItemStatus = QueueItemStatus.PENDING,
+    val badge: String = ""
+)
+
+data class AudioTrackInfo(
+    val trackIndex: Int,
+    val displayIndex: Int,
+    val mimeType: String,
+    val codecLabel: String,
+    val language: String?,
+    val bitrateBps: Int,
+    val sampleRate: Int,
+    val channels: Int,
+    val supportedFormats: List<AudioOutputFormat>
+)
 
 data class VideoMetadata(
     val uri: Uri,
     val displayName: String,
+    val containerLabel: String,
     val sizeBytes: Long,
     val durationMs: Long,
     val width: Int,
     val height: Int,
     val rotationDegrees: Int,
+    val fps: Float,
+    val videoBitrateBps: Int,
     val videoMime: String?,
-    val audioMime: String?,
-    val audioBitrateBps: Int,
-    val audioSampleRate: Int,
-    val audioChannels: Int
+    val audioTracks: List<AudioTrackInfo> = emptyList(),
+    val selectedAudioTrackIdx: Int = 0
 ) {
+    val activeAudio: AudioTrackInfo?
+        get() = audioTracks.getOrNull(selectedAudioTrackIdx) ?: audioTracks.firstOrNull()
+    val audioMime: String? get() = activeAudio?.mimeType
+    val audioBitrateBps: Int get() = activeAudio?.bitrateBps ?: 0
+    val audioSampleRate: Int get() = activeAudio?.sampleRate ?: 0
+    val audioChannels: Int get() = activeAudio?.channels ?: 0
+
+    val displayWidth: Int
+        get() = if (rotationDegrees == 90 || rotationDegrees == 270) height else width
+    val displayHeight: Int
+        get() = if (rotationDegrees == 90 || rotationDegrees == 270) width else height
+
     val durationSec: Double get() = (durationMs / 1000.0).coerceAtLeast(0.1)
-    val baseName: String
-        get() = displayName.substringBeforeLast('.')
-            .replace(Regex("[^A-Za-z0-9._-]"), "_")
-            .trim('_')
-            .ifBlank { "video" }
+    val baseName: String get() = PureExtractLogic.sanitizeBaseName(displayName)
 }
 
 data class CompressionOptions(
@@ -83,6 +122,29 @@ data class CompressionOptions(
         }
 }
 
+data class CompressionPlan(
+    val trimStartMs: Long,
+    val trimEndMs: Long,
+    val clipDurationSec: Double,
+    val targetCapBytes: Long,
+    val targetVideoBps: Int,
+    val audioBps: Int,
+    val targetWidth: Int,
+    val targetHeight: Int,
+    val downscaled: Boolean,
+    val estimatedTotalBytes: Long,
+    val estimatedSavingsPct: Double,
+    val advisorMessage: String,
+    val recommendSplit: Boolean,
+    val suggestedSplitParts: Int
+)
+
+data class QualityReport(
+    val ssimPct: Double,
+    val psnrDb: Double,
+    val samplesCount: Int
+)
+
 data class CompressionResult(
     val file: File,
     val sizeBytes: Long,
@@ -90,12 +152,24 @@ data class CompressionResult(
     val elapsedMs: Long,
     val codecLabel: String,
     val targetCapBytes: Long,
-    val usedVideoBps: Int
+    val usedVideoBps: Int,
+    val usedAudioBps: Int,
+    val trimStartMs: Long,
+    val trimEndMs: Long,
+    val outWidth: Int,
+    val outHeight: Int,
+    val isTrimmed: Boolean,
+    val retriedTighter: Boolean = false,
+    val hevcFallbackToH264: Boolean = false,
+    val qualityReport: QualityReport? = null
 ) {
+    val clipDurationSec: Double get() = ((trimEndMs - trimStartMs) / 1000.0).coerceAtLeast(0.1)
     val savedPct: Double
         get() = if (srcSizeBytes > 0) ((1.0 - sizeBytes.toDouble() / srcSizeBytes) * 100.0) else 0.0
     val overCap: Boolean
         get() = targetCapBytes > 0 && sizeBytes > targetCapBytes
+    val outputBitrateBps: Int
+        get() = ((sizeBytes * 8.0) / clipDurationSec).toInt().coerceAtLeast(0)
 }
 
 data class SplitPart(
@@ -115,8 +189,23 @@ data class AudioResult(
     val filename: String,
     val sizeBytes: Long,
     val codecLabel: String,
+    val mimeType: String,
+    val formatLabel: String,
     val sampleRate: Int,
-    val channels: Int
+    val channels: Int,
+    val durationMs: Long,
+    val elapsedMs: Long
+)
+
+data class OutputHistoryEntry(
+    val id: String,
+    val kind: String, // "video", "audio", "split"
+    val filename: String,
+    val filePath: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val subtitle: String,
+    val createdAtMs: Long
 )
 
 data class StudioUiState(
@@ -125,10 +214,15 @@ data class StudioUiState(
     val metadata: VideoMetadata? = null,
     val isInspecting: Boolean = false,
     val isBusy: Boolean = false,
+    val isBatchRunning: Boolean = false,
     val progressPct: Int = 0,
     val progressLabel: String = "",
     val errorMessage: String? = null,
     val statusToast: String? = null,
+    val hevcSupported: Boolean = true,
+
+    val queue: List<QueueItem> = emptyList(),
+    val activeQueueIdx: Int = -1,
 
     val compressOptions: CompressionOptions = CompressionOptions(),
     val compressionResult: CompressionResult? = null,
@@ -141,37 +235,14 @@ data class StudioUiState(
     val splitParts: List<SplitPart> = emptyList(),
     val splitGopWarning: String? = null,
 
-    val audioResult: AudioResult? = null
+    val selectedAudioFormat: AudioOutputFormat = AudioOutputFormat.M4A,
+    val audioResult: AudioResult? = null,
+
+    val history: List<OutputHistoryEntry> = emptyList()
 )
 
-fun formatDecimalBytes(bytes: Long): String {
-    if (bytes < 1000L) return "$bytes B"
-    val units = arrayOf("KB", "MB", "GB", "TB")
-    var v = bytes / 1000.0
-    var idx = 0
-    while (v >= 1000.0 && idx < units.lastIndex) {
-        v /= 1000.0
-        idx++
-    }
-    return String.format(Locale.US, if (v >= 100) "%.1f %s" else "%.2f %s", v, units[idx])
-}
-
-fun formatTimeSec(sec: Double): String {
-    val total = sec.toLong().coerceAtLeast(0L)
-    val h = total / 3600
-    val m = (total % 3600) / 60
-    val s = total % 60
-    return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%d:%02d", m, s)
-}
-
-fun makeSerialPartName(base: String, indexZero: Int, total: Int, style: NamingStyle): String {
-    val clean = base.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('_').ifBlank { "video" }
-    val width = maxOf(2, total.toString().length)
-    val num = (indexZero + 1).toString().padStart(width, '0')
-    val tot = total.toString().padStart(width, '0')
-    return when (style) {
-        NamingStyle.PREFIX -> "${num}_${clean}.mp4"
-        NamingStyle.SUFFIX -> "${clean}_${num}.mp4"
-        NamingStyle.PART_OF -> "${clean}_part${num}_of_${tot}.mp4"
-    }
-}
+fun formatDecimalBytes(bytes: Long): String = PureExtractLogic.formatDecimalBytes(bytes)
+fun formatTimeSec(sec: Double): String = PureExtractLogic.formatTimeSec(sec)
+fun formatBitrate(bps: Int): String = PureExtractLogic.formatBitrate(bps)
+fun makeSerialPartName(base: String, indexZero: Int, total: Int, style: NamingStyle): String =
+    PureExtractLogic.makeSerialPartName(base, indexZero, total, style)

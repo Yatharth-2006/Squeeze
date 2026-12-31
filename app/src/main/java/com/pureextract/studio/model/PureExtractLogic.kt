@@ -26,7 +26,8 @@ object PureExtractLogic {
     )
 
     fun sanitizeBaseName(raw: String, maxLen: Int = 80): String {
-        val noExt = raw.substringBeforeLast('.', missingDelimiterValue = raw)
+        val leaf = raw.replace('\\', '/').substringAfterLast('/')
+        val noExt = leaf.substringBeforeLast('.', missingDelimiterValue = leaf)
         return sanitizeToken(noExt, maxLen).ifBlank { "video" }
     }
 
